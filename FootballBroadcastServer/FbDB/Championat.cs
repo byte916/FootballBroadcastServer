@@ -7,5 +7,7 @@ namespace FootballBroadcastServer.FbDB
         [Key]
         public int Id { get; set; }
         public string Name { get; set; }
+
+        public List<Tour> Tours { get; set; }
     }
 }
