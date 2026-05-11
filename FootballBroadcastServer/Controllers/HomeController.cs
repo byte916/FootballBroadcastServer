@@ -47,6 +47,40 @@ namespace FootballBroadcastServer.Controllers
             return View(rows);
         }
 
+        public IActionResult Tour(int id)
+        {
+            var tour = _fdDb.Tours.OrderByDescending(t => t.Id).Where(t => t.TournamentId == id).Include(t => t.Games)
+                .First();
+            var teams = _fdDb.Teams.Where(t => t.TournamentId == id).ToList();
+
+            var info = new TourInfo();
+
+            info.Name = tour.Name;
+            info.Games = new List<TourInfo.Game>();
+
+            var games = tour.Games.OrderBy(g => g.TimeStart);
+            foreach (var game in games)
+            {
+                var gameInfo = new TourInfo.Game();
+                gameInfo.TeamA = teams.First(t=>t.Id == game.TeamAId).Name;
+                gameInfo.TeamB = teams.First(t => t.Id == game.TeamBId).Name;
+
+                if (game.IsLive == null && game.TimeStart!= null)
+                {
+                    gameInfo.Score = game.TimeStart.Value.ToString("hh\\:mm");
+                } else if (game.IsLive != null)
+                {
+                    gameInfo.Score = game.ScoreA + "&nbsp;:&nbsp;" + game.ScoreB;
+                }
+
+                gameInfo.IsLive = game.IsLive == true;
+
+                info.Games.Add(gameInfo);
+            }
+
+            return View(info);
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
