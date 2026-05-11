@@ -22,23 +22,6 @@ namespace FootballBroadcastServer.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("FootballBroadcastServer.FbDB.Championat", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Champions");
-                });
-
             modelBuilder.Entity("FootballBroadcastServer.FbDB.Game", b =>
                 {
                     b.Property<int>("Id")
@@ -87,14 +70,16 @@ namespace FootballBroadcastServer.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("ChamptionatId")
-                        .HasColumnType("int");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("TournamentId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TournamentId");
 
                     b.ToTable("Teams");
                 });
@@ -107,8 +92,27 @@ namespace FootballBroadcastServer.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("ChampionatId")
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TournamentId")
                         .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TournamentId");
+
+                    b.ToTable("Tours");
+                });
+
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.Tournament", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -116,21 +120,19 @@ namespace FootballBroadcastServer.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChampionatId");
-
-                    b.ToTable("Tours");
+                    b.ToTable("Tournaments");
                 });
 
             modelBuilder.Entity("FootballBroadcastServer.FbDB.Game", b =>
                 {
                     b.HasOne("FootballBroadcastServer.FbDB.Team", "TeamA")
-                        .WithMany()
+                        .WithMany("HomeGames")
                         .HasForeignKey("TeamAId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("FootballBroadcastServer.FbDB.Team", "TeamB")
-                        .WithMany()
+                        .WithMany("AwayGames")
                         .HasForeignKey("TeamBId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
@@ -148,25 +150,45 @@ namespace FootballBroadcastServer.Migrations
                     b.Navigation("Tour");
                 });
 
-            modelBuilder.Entity("FootballBroadcastServer.FbDB.Tour", b =>
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.Team", b =>
                 {
-                    b.HasOne("FootballBroadcastServer.FbDB.Championat", "Championat")
-                        .WithMany("Tours")
-                        .HasForeignKey("ChampionatId")
+                    b.HasOne("FootballBroadcastServer.FbDB.Tournament", "Tournament")
+                        .WithMany("Teams")
+                        .HasForeignKey("TournamentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Championat");
+                    b.Navigation("Tournament");
                 });
 
-            modelBuilder.Entity("FootballBroadcastServer.FbDB.Championat", b =>
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.Tour", b =>
                 {
-                    b.Navigation("Tours");
+                    b.HasOne("FootballBroadcastServer.FbDB.Tournament", "Tournament")
+                        .WithMany("Tours")
+                        .HasForeignKey("TournamentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tournament");
+                });
+
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.Team", b =>
+                {
+                    b.Navigation("AwayGames");
+
+                    b.Navigation("HomeGames");
                 });
 
             modelBuilder.Entity("FootballBroadcastServer.FbDB.Tour", b =>
                 {
                     b.Navigation("Games");
+                });
+
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.Tournament", b =>
+                {
+                    b.Navigation("Teams");
+
+                    b.Navigation("Tours");
                 });
 #pragma warning restore 612, 618
         }

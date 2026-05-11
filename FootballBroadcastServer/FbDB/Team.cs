@@ -10,6 +10,10 @@ namespace FootballBroadcastServer.FbDB
         [Key]
         public int Id { get; set; }
         public string Name { get; set; }
-        public int ChamptionatId {  get; set; }
+        public int TournamentId {  get; set; }
+
+        public List<Game> HomeGames { get; set; }
+        public List<Game> AwayGames { get; set; }
+        public Tournament Tournament { get; set; }
     }
 }

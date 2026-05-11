@@ -1,0 +1,11 @@
+﻿@using FootballBroadcastServer.FbDB
+@{
+    ViewData["Title"] = "Home Page";
+    @model IEnumerable<Tournament>;
+}
+<h1>Соревнования</h1>
+@foreach(var item in Model)
+{
+    <span>@item.Name&nbsp;<a href="home/tounamentTable/@item.Id">Таблица</a>&nbsp;<a href="home/tour/@item.Id">Тур</a></span>
+    <br />
+}
