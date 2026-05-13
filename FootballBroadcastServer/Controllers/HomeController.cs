@@ -21,6 +21,7 @@ namespace FootballBroadcastServer.Controllers
         public IActionResult TounamentTable(int id)
         {
             var teams = _fdDb.Teams.Where(t => t.TournamentId == id).Include(t => t.HomeGames).Include(t => t.AwayGames).ToList();
+            var name = _fdDb.Tournaments.Where(t => t.Id == id).First().Name;
             List<TableRowModel> rows = new List<TableRowModel>();
 
             foreach (var team in teams) { 
@@ -44,18 +45,23 @@ namespace FootballBroadcastServer.Controllers
                 .ThenByDescending(r => r.Goals)
                 .ThenBy(r=>r.Name).ToList();
 
-            return View(rows);
+            return View(new TournamentModel
+            {
+                Name = name,
+                Rows = rows,
+            });
         }
 
         public IActionResult Tour(int id)
         {
+            var tournament = _fdDb.Tournaments.Where(t => t.Id == id).First();
             var tour = _fdDb.Tours.OrderByDescending(t => t.Id).Where(t => t.TournamentId == id).Include(t => t.Games)
                 .First();
             var teams = _fdDb.Teams.Where(t => t.TournamentId == id).ToList();
 
             var info = new TourInfo();
 
-            info.Name = tour.Name;
+            info.Name = tournament.Name + ".&nbsp;" + tour.Name + ".";
             info.Games = new List<TourInfo.Game>();
 
             var games = tour.Games.OrderBy(g => g.TimeStart);

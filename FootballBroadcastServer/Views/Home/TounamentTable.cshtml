@@ -1,4 +1,4 @@
-﻿@model List<TableRowModel>
+﻿@model TournamentModel
 <style>
     body{
         background-color: #0F0;
@@ -16,6 +16,18 @@
         color: white;
         background-color: #222;
     }
+    .gold {
+        color: white;
+        background-color: orange;
+    }
+    .silver {
+        color: white;
+        background-color: gray;
+    }
+    .bronze {
+        color: white;
+        background-color: saddlebrown;
+    }
     .red{
         color: white;
         background-color: #C11;
@@ -24,7 +36,7 @@
 <table style="margin: 20px; padding: 20px; border: 1px solid; background-color: #F2F4F3">
     <thead>
         <tr>
-            <th colspan="9" style="font-size: 30px; padding-bottom: 10px">Первая лига</th>
+            <th colspan="9" style="font-size: 30px; padding-bottom: 10px">@Model.Name</th>
         </tr>
         <tr>
             <th>М</th>
@@ -39,11 +51,11 @@
         </tr>
     </thead>
     <tbody>
-        @for (var i = 0; i<Model.Count(); i++)
+        @for (var i = 0; i<Model.Rows.Count(); i++)
         {
-            var item = Model[i];
+            var item = Model.Rows[i];
             <tr>
-                <td style="text-align:center"><div class="black cell">@(i + 1)</div></td>
+                <td style="text-align:center"><div class="@(i==0? "gold" : i==1 ? "silver" : i==2 ? "bronze" : "black") cell">@(i + 1)</div></td>
                 <td><div class="red cell">@item.Name</div></td>
                 <td style="text-align:center"><div class="red cell">@item.Games</div></td>
                 <td style="text-align:center"><div class="red cell">@item.Wins</div></td>
