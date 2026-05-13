@@ -1,5 +1,7 @@
 using FootballBroadcastServer.FbDB;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace FootballBroadcastServer
 {
@@ -39,6 +41,51 @@ namespace FootballBroadcastServer
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
+
+            app.Use(async (context, next) =>
+            {
+                // Сохраняем оригинальный stream
+                var originalBody = context.Response.Body;
+
+                await using var memoryStream = new MemoryStream();
+
+                // Подменяем response body
+                context.Response.Body = memoryStream;
+
+                // Выполняем MVC/Razor
+                await next();
+
+                // Читаем HTML
+                memoryStream.Position = 0;
+
+                var responseBody = await new StreamReader(memoryStream)
+                    .ReadToEndAsync();
+
+                // Считаем SHA256
+                var hashBytes = SHA256.HashData(
+                    Encoding.UTF8.GetBytes(responseBody));
+
+                var etag = "\"" + Convert.ToHexString(hashBytes) + "\"";
+
+                context.Response.Headers.ETag = etag;
+
+                // Проверяем If-None-Match
+                var ifNoneMatch = context.Request.Headers.IfNoneMatch.ToString();
+
+                if (ifNoneMatch == etag)
+                {
+                    context.Response.Clear();
+                    context.Response.StatusCode = StatusCodes.Status304NotModified;
+                    return;
+                }
+
+                // Возвращаем stream обратно
+                memoryStream.Position = 0;
+                context.Response.Body = originalBody;
+
+                // Отправляем HTML клиенту
+                await memoryStream.CopyToAsync(originalBody);
+            });
 
             app.Run();
         }

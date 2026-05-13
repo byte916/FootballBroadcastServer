@@ -4,7 +4,29 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - FootballBroadcastServer</title>
-    <script type="importmap"></script>
+    <script>
+        let etag = null;
+
+        async function checkForUpdate() {
+            const response = await fetch(window.location.href, {
+                method: 'HEAD',
+                cache: 'no-cache'
+            });
+
+            const newEtag = response.headers.get('ETag');
+
+            if (!etag) {
+                etag = newEtag;
+                return;
+            }
+
+            if (newEtag !== etag) {
+                location.reload();
+            }
+        }
+
+        setInterval(checkForUpdate, 1000);
+    </script>
 </head>
 <body>
     @RenderBody()
