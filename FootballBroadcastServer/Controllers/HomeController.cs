@@ -1,3 +1,4 @@
+using FootballBroadcastServer.Classes;
 using FootballBroadcastServer.FbDB;
 using FootballBroadcastServer.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -20,36 +21,8 @@ namespace FootballBroadcastServer.Controllers
 
         public IActionResult TounamentTable(int id)
         {
-            var teams = _fdDb.Teams.Where(t => t.TournamentId == id).Include(t => t.HomeGames).Include(t => t.AwayGames).ToList();
-            var name = _fdDb.Tournaments.Where(t => t.Id == id).First().Name;
-            List<TableRowModel> rows = new List<TableRowModel>();
-
-            foreach (var team in teams) { 
-                var row = new TableRowModel();
-                var homeGames = team.HomeGames.Where(g => g.IsLive != null).ToList();
-                var awayGames = team.AwayGames.Where(g => g.IsLive != null).ToList();
-                row.Name = team.Name;
-                row.Games = homeGames.Count() + awayGames.Count();
-                row.Wins = homeGames.Count(g => g.ScoreA > g.ScoreB) + awayGames.Count(g => g.ScoreA < g.ScoreB);
-                row.Draws = homeGames.Count(g => g.ScoreA == g.ScoreB) + awayGames.Count(g => g.ScoreA == g.ScoreB);
-                row.Loses = homeGames.Count(g => g.ScoreA < g.ScoreB) + awayGames.Count(g => g.ScoreA > g.ScoreB);
-                row.Goals = homeGames.Sum(g => g.ScoreA) + awayGames.Sum(g => g.ScoreB);
-                row.GoalsConceded = homeGames.Sum(g => g.ScoreB) + awayGames.Sum(g => g.ScoreA);
-
-                rows.Add(row);
-            }
-
-            rows = rows.OrderByDescending(r => r.Scores)
-                .ThenByDescending(r => r.Wins)
-                .ThenByDescending(r => r.Goals - r.GoalsConceded)
-                .ThenByDescending(r => r.Goals)
-                .ThenBy(r=>r.Name).ToList();
-
-            return View(new TournamentModel
-            {
-                Name = name,
-                Rows = rows,
-            });
+            var table = new TournamentTable(_fdDb).Get(id);
+            return View(table);
         }
 
         public IActionResult Tour(int id)
