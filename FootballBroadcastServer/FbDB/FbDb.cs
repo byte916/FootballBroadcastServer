@@ -23,6 +23,8 @@ namespace FootballBroadcastServer.FbDB
 
             _.Entity<Team>().HasOne(t => t.Tournament).WithMany(t => t.Teams).HasForeignKey(t => t.TournamentId);
 
+            _.Entity<Game>().Property(g => g.RowVersion).IsRowVersion();
+
             base.OnModelCreating(_);
         }
     }

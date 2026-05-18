@@ -60,6 +60,33 @@ namespace FootballBroadcastServer.Controllers
             return View(info);
         }
 
+        public async Task<IActionResult> Update(bool longPolling = true)
+        {
+            var version = await _fdDb.Database
+                .SqlQueryRaw<byte[]>(
+                "SELECT MAX(RowVersion) AS Value  FROM Games")
+                .SingleAsync();
+            
+            // Если ответ надо получить сразу, то он сразу и возвращается
+            if (longPolling == false) return Json(Convert.ToBase64String(version));
+
+            var retry = 0;
+            while (retry++ < 60)
+            {
+                var newVersion = await _fdDb.Database
+                    .SqlQueryRaw<byte[]>(
+                    "SELECT MAX(RowVersion) AS Value  FROM Games")
+                    .SingleAsync();
+                if (!newVersion.SequenceEqual(version))
+                {
+                    version = newVersion;
+                    break;
+                }
+                await Task.Delay(500);                
+            }
+            return Json(Convert.ToBase64String(version));
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

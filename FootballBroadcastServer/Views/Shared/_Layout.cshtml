@@ -5,27 +5,52 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - FootballBroadcastServer</title>
     <script>
-        let etag = null;
+        var etag = null;
+
+        async function init() {
+            const response = await fetch("/home/update?longPolling=false",
+                {
+                    method: 'HEAD',
+                    cache: 'no-cache'
+                });
+
+            etag = response.headers.get("ETag");
+
+            checkForUpdate();
+        };
 
         async function checkForUpdate() {
-            const response = await fetch(window.location.href, {
-                method: 'HEAD',
-                cache: 'no-cache'
-            });
+            while (true) {
+                try {
 
-            const newEtag = response.headers.get('ETag');
+                    const response = await fetch("/home/update",
+                        {
+                            method: 'HEAD',
+                            cache: 'no-cache'
+                        });
 
-            if (!etag) {
-                etag = newEtag;
-                return;
-            }
+                    if (response.status != 200) {
+                        console.error(e);
 
-            if (newEtag !== etag) {
-                location.reload();
-            }
-        }
+                        await new Promise(r => setTimeout(r, 1000));
+                    }
+                    const newEtag = response.headers.get('ETag');
 
-        setInterval(checkForUpdate, 1000);
+                    if (newEtag !== etag) {
+                        location.reload();
+                        return;
+                    }
+                }
+                catch (e) {
+
+                    console.error(e);
+
+                    await new Promise(r => setTimeout(r, 500));
+                };
+            };
+        };
+
+        init();
     </script>
 </head>
 <body>

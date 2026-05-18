@@ -20,6 +20,9 @@ namespace FootballBroadcastServer.FbDB
         /// </summary>
         public bool? IsLive { get; set; }
 
+        /// <summary> Версия строки </summary>
+        public byte[] RowVersion { get; set; }
+
         /// <summary> Время старта </summary>
         public TimeSpan? TimeStart { get; set; }
 
