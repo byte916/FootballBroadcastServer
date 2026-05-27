@@ -4,20 +4,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FootballBroadcastServer.Classes
 {
-    public class TournamentTable
+    public class TournamentInfo
     {
         private FbDb _fbDb;
-        public TournamentTable(FbDb fbDb) {
+        public TournamentInfo(FbDb fbDb) {
             _fbDb = fbDb;
         }
 
         public TournamentModel Get(int tournamentId)
         {
-            var teams = _fbDb.Teams.Where(t => t.TournamentId == tournamentId).Include(t => t.HomeGames).Include(t => t.AwayGames).ToDictionary(r=>r.Id);
-            var name = _fbDb.Tournaments.Where(t => t.Id == tournamentId).First().Name;
+            var teams = _fbDb.Teams.Where(t => t.TournamentId == tournamentId).Include(t => t.HomeGames).Include(t => t.AwayGames).ToList();
+            var teamsDic = teams.ToDictionary(r=>r.Id);
+            var tournament = _fbDb.Tournaments.Where(t => t.Id == tournamentId).First();
+
+            // Заполняем таблицу
+            var tournamentName = tournament.Name;
             List<TableRowModel> rows = new List<TableRowModel>();
 
-            foreach (var team in teams.Values)
+            foreach (var team in teamsDic.Values)
             {
                 var row = new TableRowModel();
                 var homeGames = team.HomeGames.Where(g => g.IsLive != null).ToList();
@@ -34,12 +38,41 @@ namespace FootballBroadcastServer.Classes
                 rows.Add(row);
             }
 
-            rows = SortTable(rows, teams);
+            rows = SortTable(rows, teamsDic);
+
+            // Заполняем список игр
+            var tour = _fbDb.Tours.OrderByDescending(t => t.Id).Where(t => t.TournamentId == tournamentId).Include(t => t.Games).First();
+
+            var tourName = tournament.Name + ".&nbsp;" + tour.Name + ".";
+            var tourGames = new List<TournamentModel.Game>();
+
+            var games = tour.Games.OrderBy(g => g.TimeStart);
+            foreach (var game in games)
+            {
+                var gameInfo = new TournamentModel.Game();
+                gameInfo.TeamA = teams.First(t => t.Id == game.TeamAId).Name;
+                gameInfo.TeamB = teams.First(t => t.Id == game.TeamBId).Name;
+
+                if (game.IsLive == null && game.TimeStart != null)
+                {
+                    gameInfo.Score = game.TimeStart.Value.ToString("hh\\:mm");
+                }
+                else if (game.IsLive != null)
+                {
+                    gameInfo.Score = game.ScoreA + "&nbsp;:&nbsp;" + game.ScoreB;
+                }
+
+                gameInfo.IsLive = game.IsLive == true;
+
+                tourGames.Add(gameInfo);
+            }
 
             return new TournamentModel
             {
-                Name = name,
+                TournamentName = tournamentName,
                 Rows = rows,
+                TourName = tourName,
+                Games = tourGames,
             };
         }
 
