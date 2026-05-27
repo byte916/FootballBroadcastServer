@@ -1,0 +1,144 @@
+﻿@model TourEditVm
+
+<h1>@Model.Name</h1>
+
+<!-- Основная форма сохранения тура -->
+<form asp-action="Save" method="post">
+
+    <input type="hidden" asp-for="TournamentId" />
+    <input type="hidden" asp-for="TourId" />
+
+    <table border="1">
+
+        <tr>
+            <th>Команда A</th>
+            <th>Команда B</th>
+            <th>Время</th>
+            <th>Статус</th>
+            <th>Счет</th>
+            <th></th>
+        </tr>
+
+        @for (int i = 0; i < Model.Games.Count; i++)
+        {
+            <tr>
+
+                <!-- скрытый id игры -->
+                <td>
+                    <input type="hidden" asp-for="Games[i].Id" />
+
+                    <!-- выбор первой команды -->
+                    <select asp-for="Games[i].TeamAId"
+                            asp-items="Model.Teams">
+                    </select>
+                </td>
+
+                <!-- выбор второй команды -->
+                <td>
+                    <select asp-for="Games[i].TeamBId"
+                            asp-items="Model.Teams">
+                    </select>
+                </td>
+
+                <!-- время начала матча -->
+                <td>
+                    <input asp-for="Games[i].TimeStart"
+                           type="time" />
+                </td>
+
+                <!-- статус игры -->
+                <td>
+
+                    <!-- не началась -->
+                    <label>
+                        <input type="radio"
+                               asp-for="Games[i].IsLive"
+                               value="" />
+                        Не началась
+                    </label>
+
+                    <!-- идёт -->
+                    <label>
+                        <input type="radio"
+                               asp-for="Games[i].IsLive"
+                               value="true" />
+                        Идёт
+                    </label>
+
+                    <!-- завершена -->
+                    <label>
+                        <input type="radio"
+                               asp-for="Games[i].IsLive"
+                               value="false" />
+                        Завершена
+                    </label>
+
+                </td>
+
+                <!-- счёт -->
+                <td>
+                    <input asp-for="Games[i].ScoreA" style="width:50px" />
+                    :
+                    <input asp-for="Games[i].ScoreB" style="width:50px" />
+                </td>
+
+                <!-- удаление игры -->
+                <td>
+                    @if (Model.Games[i].IsLive == null)
+                    {
+                        <form asp-action="DeleteGame" method="post">
+                            <input type="hidden"
+                                   name="gameId"
+                                   value="@Model.Games[i].Id" />
+
+                            <button type="submit">
+                                Удалить
+                            </button>
+                        </form>
+                    }
+                </td>
+
+            </tr>
+        }
+
+    </table>
+
+    <br />
+
+    <button type="submit">
+        Сохранить тур
+    </button>
+
+</form>
+
+<!-- добавление новой игры -->
+<form asp-action="AddGame" method="post">
+    <input type="hidden" name="tourId" value="@Model.TourId" />
+
+    <button type="submit">
+        Добавить игру
+    </button>
+</form>
+
+<br />
+
+<!-- создание нового тура -->
+<form asp-action="CreateTour" method="post">
+    <input type="hidden" name="tournamentId" value="@Model.TournamentId" />
+
+    <button type="submit">
+        Создать новый тур
+    </button>
+</form>
+
+<!-- удаление тура (только если он пустой) -->
+@if (Model.CanDeleteTour)
+{
+    <form asp-action="DeleteTour" method="post">
+        <input type="hidden" name="tourId" value="@Model.TourId" />
+
+        <button type="submit">
+            Удалить тур
+        </button>
+    </form>
+}
