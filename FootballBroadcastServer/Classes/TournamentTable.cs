@@ -99,53 +99,62 @@ namespace FootballBroadcastServer.Classes
             return result;
         }
 
-        private List<TableRowModel> ResolveTie(List<TableRowModel> rows, Dictionary<int, Team> teams) {
+        private List<TableRowModel> ResolveTie(List<TableRowModel> rows, Dictionary<int, Team> teams)
+        {
             var rowDic = rows.ToDictionary(r => r.Id);
 
             var teamsId = rows.Select(r => r.Id).ToList();
             var teamsH2H = new List<H2HStats>();
-            foreach (var row in rows) {
+            foreach (var row in rows)
+            {
                 teamsH2H.Add(CalculateH2H(teams[row.Id], teamsId.Where(t => t != row.Id).ToList()));
             }
             var result = new List<TableRowModel>();
 
-            // Количество очков между собой
+            // 1. Количество очков между собой
             var pointsGroup = teamsH2H.GroupBy(t => t.Points).OrderByDescending(p => p.Key);
 
-            foreach (var points in pointsGroup) {
-                if (points.Count() == 1) {
+            foreach (var points in pointsGroup)
+            {
+                if (points.Count() == 1)
+                {
                     result.Add(rowDic[points.First().TeamId]);
                     continue;
                 }
 
-                // Количество побед между собой
+                // 2. Количество побед между собой
                 var winGroup = points.GroupBy(p => p.Wins).OrderByDescending(r => r.Key);
-                foreach (var win in winGroup) { 
-                    if (win.Count() == 1) {
+                foreach (var win in winGroup)
+                {
+                    if (win.Count() == 1)
+                    {
                         result.Add(rowDic[win.First().TeamId]);
                         continue;
                     }
 
-                    // Количество мячей забитых между собой
-                    var goalGroup = win.GroupBy(w=>w.Goals).OrderByDescending(r => r.Key);
-                    foreach (var goal in goalGroup) {
-                        if (goal.Count() == 1) { 
+                    // 3. Наибольшее количество мячей, забитых во всех играх МЕЖДУ СОБОЙ
+                    var goalGroup = win.GroupBy(w => w.Goals).OrderByDescending(r => r.Key);
+                    foreach (var goal in goalGroup)
+                    {
+                        if (goal.Count() == 1)
+                        {
                             result.Add(rowDic[goal.First().TeamId]);
                             continue;
                         }
 
-                        // Лучшая разность забитых и пропущенных мячей
+                        // 4. Лучшая разность забитых и пропущенных мячей МЕЖДУ СОБОЙ
                         var diffGroup = goal.GroupBy(g => g.Difference).OrderByDescending(r => r.Key);
-                        foreach (var diff in diffGroup) { 
+                        foreach (var diff in diffGroup)
+                        {
                             if (diff.Count() == 1)
                             {
                                 result.Add(rowDic[diff.First().TeamId]);
                                 continue;
                             }
 
-                            // Число забитых мячей в гостях в своей группе
+                            // 5. Число забитых мячей на чужом поле В ИГРАХ МЕЖДУ СОБОЙ
                             var goalsAwayGroup = diff.GroupBy(d => d.GoalsAway).OrderByDescending(r => r.Key);
-                            foreach(var goalsAway in goalsAwayGroup)
+                            foreach (var goalsAway in goalsAwayGroup)
                             {
                                 if (goalsAway.Count() == 1)
                                 {
@@ -153,9 +162,9 @@ namespace FootballBroadcastServer.Classes
                                     continue;
                                 }
 
-                                // Сумма всех забитых в гостях голов
+                                // 6. Наибольшее число мячей, забитых во ВСЕХ встречах на чужом поле
                                 var totalAwayGoalsGroup = goalsAway.GroupBy(g => g.TotalAwayGoals).OrderByDescending(r => r.Key);
-                                foreach(var awayGoals in totalAwayGoalsGroup)
+                                foreach (var awayGoals in totalAwayGoalsGroup)
                                 {
                                     if (awayGoals.Count() == 1)
                                     {
@@ -163,11 +172,13 @@ namespace FootballBroadcastServer.Classes
                                         continue;
                                     }
 
-                                    // Начинаем подсчет не регламентированных показателей
+                                    // ДАЛЬШЕ РЕГЛАМЕНТ ЗАКАНЧИВАЕТСЯ
+                                    // Начинаем подсчет не регламентированных показателей (фоллбэк)
                                     var extra = awayGoals.Select(r => rowDic[r.TeamId]);
+
                                     // Не регламентированный показатель - общая разница голов (во всех играх)
-                                    var totalDifferenceGroup = extra.GroupBy(e => e.Difference).OrderByDescending(r=>r.Key);
-                                    foreach(var totalDiff in totalDifferenceGroup)
+                                    var totalDifferenceGroup = extra.GroupBy(e => e.Difference).OrderByDescending(r => r.Key);
+                                    foreach (var totalDiff in totalDifferenceGroup)
                                     {
                                         if (totalDiff.Count() == 1)
                                         {
@@ -177,20 +188,21 @@ namespace FootballBroadcastServer.Classes
 
                                         // Не регламентированный показатель - общее количество голов (во всех играх)
                                         var totalGoalsGroup = totalDiff.GroupBy(t => t.Goals).OrderByDescending(g => g.Key);
-                                        foreach(var totalGoals in totalGoalsGroup)
+                                        foreach (var totalGoals in totalGoalsGroup)
                                         {
                                             if (totalGoals.Count() == 1)
                                             {
                                                 result.Add(totalGoals.First());
                                                 continue;
                                             }
+
+                                            // Жребий или по алфавиту
                                             result.AddRange(totalGoals.OrderBy(r => r.Name));
                                         }
                                     }
                                 }
                             }
                         }
-
                     }
                 }
             }

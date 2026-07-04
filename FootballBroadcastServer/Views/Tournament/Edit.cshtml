@@ -42,21 +42,13 @@
 
                 <!-- время начала матча -->
                 <td>
-                    <input asp-for="Games[i].TimeStart"
+                    <input asp-for="Games[i].TimeStart" asp-format="{0:hh\:mm}"
+                           step="60"
                            type="time" />
                 </td>
 
                 <!-- статус игры -->
                 <td>
-
-                    <!-- не началась -->
-                    <label>
-                        <input type="radio"
-                               asp-for="Games[i].IsLive"
-                               value="" />
-                        Не началась
-                    </label>
-
                     <!-- идёт -->
                     <label>
                         <input type="radio"
@@ -70,16 +62,16 @@
                         <input type="radio"
                                asp-for="Games[i].IsLive"
                                value="false" />
-                        Завершена
+                        Зав
                     </label>
 
                 </td>
 
                 <!-- счёт -->
                 <td>
-                    <input asp-for="Games[i].ScoreA" style="width:50px" />
+                    <input asp-for="Games[i].ScoreA" style="width:35px" />
                     :
-                    <input asp-for="Games[i].ScoreB" style="width:50px" />
+                    <input asp-for="Games[i].ScoreB" style="width:35px" />
                 </td>
 
                 <!-- удаление игры -->
@@ -92,7 +84,7 @@
                                    value="@Model.Games[i].Id" />
 
                             <button type="submit">
-                                Удалить
+                                Del
                             </button>
                         </form>
                     }
