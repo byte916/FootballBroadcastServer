@@ -10,8 +10,12 @@ namespace FootballBroadcastServer.Controllers
     public class HomeController : Controller
     {
         private readonly FbDb _fdDb;
-        public HomeController(FbDb fbDb) {
+        private readonly TournamentUpdateNotifier _notifier;
+
+        public HomeController(FbDb fbDb, TournamentUpdateNotifier notifier)
+        {
             _fdDb = fbDb;
+            _notifier = notifier;
         }
         public IActionResult Index()
         {
@@ -28,30 +32,14 @@ namespace FootballBroadcastServer.Controllers
 
         public async Task<IActionResult> Update(bool longPolling = true, CancellationToken ct = default)
         {
-            var version = await _fdDb.Database
-                .SqlQueryRaw<byte[]>(
-                "SELECT MAX(RowVersion) AS Value  FROM Games")
-                .SingleAsync(ct);
-            
-            // Если ответ надо получить сразу, то он сразу и возвращается
-            if (longPolling == false) return Json(Convert.ToBase64String(version));
+            var version = _notifier.CurrentVersion;
 
-            var retry = 0;
-            while (retry++ < 60)
-            {
-                ct.ThrowIfCancellationRequested();
-                var newVersion = await _fdDb.Database
-                    .SqlQueryRaw<byte[]>(
-                    "SELECT MAX(RowVersion) AS Value  FROM Games")
-                    .SingleAsync(ct);
-                if (!newVersion.SequenceEqual(version))
-                {
-                    version = newVersion;
-                    break;
-                }
-                await Task.Delay(500, ct);                
-            }
-            return Json(Convert.ToBase64String(version));
+            if (!longPolling)
+                return Json(version);
+
+            var newVersion = await _notifier.WaitForUpdateAsync(version, ct);
+
+            return Json(newVersion);
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

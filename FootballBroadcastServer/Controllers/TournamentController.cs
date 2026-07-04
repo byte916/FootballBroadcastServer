@@ -1,4 +1,5 @@
-﻿using FootballBroadcastServer.FbDB;
+﻿using FootballBroadcastServer.Classes;
+using FootballBroadcastServer.FbDB;
 using FootballBroadcastServer.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -9,10 +10,12 @@ namespace FootballBroadcastServer.Controllers
     public class TournamentController : Controller
     {
         private readonly FbDb _context;
+        private readonly TournamentUpdateNotifier _notifier;
 
-        public TournamentController(FbDb context)
+        public TournamentController(FbDb context, TournamentUpdateNotifier tournamentUpdateNotifier)
         {
             _context = context;
+            _notifier = tournamentUpdateNotifier;
         }
 
         // -----------------------------
@@ -46,6 +49,7 @@ namespace FootballBroadcastServer.Controllers
 
                 _context.Tours.Add(lastTour);
                 await _context.SaveChangesAsync();
+                _notifier.NotifyUpdate();
             }
 
             // Собираем ViewModel для формы
@@ -137,6 +141,7 @@ namespace FootballBroadcastServer.Controllers
             }
 
             await _context.SaveChangesAsync();
+            _notifier.NotifyUpdate();
 
             return RedirectToAction(nameof(Edit), new
             {
@@ -164,6 +169,7 @@ namespace FootballBroadcastServer.Controllers
 
             _context.Tours.Add(tour);
             await _context.SaveChangesAsync();
+            _notifier.NotifyUpdate();
 
             return RedirectToAction(nameof(Edit), new { id = tournamentId });
         }
@@ -196,6 +202,7 @@ namespace FootballBroadcastServer.Controllers
 
             _context.Games.Add(game);
             await _context.SaveChangesAsync();
+            _notifier.NotifyUpdate();
 
             return RedirectToAction(nameof(Edit), new
             {
@@ -221,6 +228,7 @@ namespace FootballBroadcastServer.Controllers
             {
                 _context.Games.Remove(game);
                 await _context.SaveChangesAsync();
+                _notifier.NotifyUpdate();
             }
 
             return RedirectToAction(nameof(Edit), new
@@ -247,6 +255,7 @@ namespace FootballBroadcastServer.Controllers
             {
                 _context.Tours.Remove(tour);
                 await _context.SaveChangesAsync();
+                _notifier.NotifyUpdate();
             }
 
             return RedirectToAction(nameof(Edit), new

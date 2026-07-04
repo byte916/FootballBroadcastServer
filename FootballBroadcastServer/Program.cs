@@ -1,3 +1,4 @@
+using FootballBroadcastServer.Classes;
 using FootballBroadcastServer.FbDB;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
@@ -14,7 +15,8 @@ namespace FootballBroadcastServer
             builder.Services.AddDbContext<FbDb>(options =>
             {
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
-            });
+            }); 
+            builder.Services.AddSingleton<TournamentUpdateNotifier>();
             // Add services to the container.
             builder.Services.AddControllersWithViews();
 
