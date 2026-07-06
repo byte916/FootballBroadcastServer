@@ -17,11 +17,8 @@ namespace FootballBroadcastServer.FbDB
         /// null - еще нет
         /// true - играется
         /// false - сыграна
-        /// </summary>
+        /// </summary>при
         public bool? IsLive { get; set; }
-
-        /// <summary> Версия строки </summary>
-        public byte[] RowVersion { get; set; }
 
         /// <summary> Время старта </summary>
         public TimeSpan? TimeStart { get; set; }
@@ -30,6 +27,5 @@ namespace FootballBroadcastServer.FbDB
 
         public Team TeamA {  get; set; }
         public Team TeamB { get; set; }
-
     }
 }

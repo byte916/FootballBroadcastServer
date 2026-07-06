@@ -33,12 +33,6 @@ namespace FootballBroadcastServer.Migrations
                     b.Property<bool?>("IsLive")
                         .HasColumnType("bit");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
                     b.Property<int>("ScoreA")
                         .HasColumnType("int");
 
