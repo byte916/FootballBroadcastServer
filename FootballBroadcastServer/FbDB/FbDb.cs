@@ -8,6 +8,7 @@ namespace FootballBroadcastServer.FbDB
         public virtual DbSet<Tour> Tours { get; set; }
         public virtual DbSet<Game> Games { get; set; }
         public virtual DbSet<Team> Teams { get; set; }
+        public virtual DbSet<TeamOverlaySettings> TeamOverlaySettings { get; set; }
 
         public FbDb(DbContextOptions<FbDb> options): base(options)
         {
@@ -23,6 +24,7 @@ namespace FootballBroadcastServer.FbDB
 
             _.Entity<Team>().HasOne(t => t.Tournament).WithMany(t => t.Teams).HasForeignKey(t => t.TournamentId);
 
+            _.Entity<TeamOverlaySettings>().HasOne(t => t.Team).WithMany(t => t.TeamOverlaySettings).HasForeignKey(t => t.TeamId);
 
             base.OnModelCreating(_);
         }

@@ -15,5 +15,6 @@ namespace FootballBroadcastServer.FbDB
         public List<Game> HomeGames { get; set; }
         public List<Game> AwayGames { get; set; }
         public Tournament Tournament { get; set; }
+        public List<TeamOverlaySettings> TeamOverlaySettings { get; set; }
     }
 }

@@ -84,6 +84,24 @@ namespace FootballBroadcastServer.Migrations
                     b.ToTable("Teams");
                 });
 
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.TeamOverlaySettings", b =>
+                {
+                    b.Property<int>("TeamId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BackgroundColor")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ForegroundColor")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("TeamId");
+
+                    b.ToTable("TeamOverlaySettings");
+                });
+
             modelBuilder.Entity("FootballBroadcastServer.FbDB.Tour", b =>
                 {
                     b.Property<int>("Id")
@@ -161,6 +179,17 @@ namespace FootballBroadcastServer.Migrations
                     b.Navigation("Tournament");
                 });
 
+            modelBuilder.Entity("FootballBroadcastServer.FbDB.TeamOverlaySettings", b =>
+                {
+                    b.HasOne("FootballBroadcastServer.FbDB.Team", "Team")
+                        .WithMany("TeamOverlaySettings")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+                });
+
             modelBuilder.Entity("FootballBroadcastServer.FbDB.Tour", b =>
                 {
                     b.HasOne("FootballBroadcastServer.FbDB.Tournament", "Tournament")
@@ -177,6 +206,8 @@ namespace FootballBroadcastServer.Migrations
                     b.Navigation("AwayGames");
 
                     b.Navigation("HomeGames");
+
+                    b.Navigation("TeamOverlaySettings");
                 });
 
             modelBuilder.Entity("FootballBroadcastServer.FbDB.Tour", b =>
