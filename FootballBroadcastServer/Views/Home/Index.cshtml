@@ -6,6 +6,6 @@
 <h1>Соревнования</h1>
 @foreach(var item in Model)
 {
-    <span>@item.Name&nbsp;<a href="home/tounamentTable/@item.Id">Таблица</a>&nbsp;<a href="tournament/edit/@item.Id">Редактор</a></span>
+    <span>@item.Name&nbsp;<a href="home/tounamentTable/@item.Id">Таблица</a>&nbsp;<a href="tournament/edit/@item.Id">Редактор</a>&nbsp;<a href="home/timer/@item.Id">Таймер</a></span>
     <br />
 }

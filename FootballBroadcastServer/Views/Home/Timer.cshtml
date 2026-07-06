@@ -1,0 +1,1002 @@
+﻿@*
+    ВАЖНО: замените namespace модели на реальный из вашего проекта, например:
+    @model YourApp.Models.TimerModel
+*@
+@model TimerModel
+@{
+    ViewData["Title"] = "Слой таймера";
+    Layout = null; // страница самодостаточна, свой html/head. Если нужен общий Layout — уберите эту строку.
+
+    var gamesJson = System.Text.Json.JsonSerializer.Serialize(Model.Games.Select(g => new
+    {
+        gameId = g.GameId,
+        teamA = new
+        {
+            id = g.TeamA.Id,
+            name = g.TeamA.Name,
+            color = string.IsNullOrEmpty(g.TeamA.Color) ? "#1e3a8a" : g.TeamA.Color,
+            textColor = string.IsNullOrEmpty(g.TeamA.TextColor) ? "#ffffff" : g.TeamA.TextColor
+        },
+        teamB = new
+        {
+            id = g.TeamB.Id,
+            name = g.TeamB.Name,
+            color = string.IsNullOrEmpty(g.TeamB.Color) ? "#7f1d1d" : g.TeamB.Color,
+            textColor = string.IsNullOrEmpty(g.TeamB.TextColor) ? "#ffffff" : g.TeamB.TextColor
+        }
+    }));
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <title>@ViewData["Title"]</title>
+    <style>
+            :root {
+                --panel-bg: #1b1d22;
+                --panel-bg-2: #25282f;
+                --panel-border: #33363d;
+                --text: #e8e9ec;
+                --text-dim: #9aa0aa;
+                --accent: #3d8bfd;
+                --accent-hover: #5c9cff;
+                --danger: #e5484d;
+                --danger-hover: #ff5f63;
+                --ok: #2fb344;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                font-family: -apple-system,Segoe UI,Roboto,Arial,sans-serif;
+                background: #101114;
+                color: var(--text);
+            }
+
+            /* ================= СЦЕНА (то, что снимает камера/захватывает OBS) ================= */
+            .stage {
+                width: 100%;
+                height: 280px;
+                display: flex;
+                align-items: center;
+                justify-content: flex-start; /* Выравнивание по левому краю */
+                padding: 0 50px; /* Отступы 50px слева и справа */
+                transition: background-color .2s;
+            }
+
+                .stage.bg-none {
+                    background: repeating-conic-gradient(#2a2b2f 0% 25%, #1c1d20 0% 50%) 50% / 24px 24px;
+                }
+
+                .stage.bg-green {
+                    background: #00ff00;
+                }
+
+                .stage.bg-magenta {
+                    background: #ff00ff;
+                }
+
+            .scoreboard {
+                width: fit-content; /* Табло занимает только нужную ширину */
+                max-width: calc(100% - 100px); /* Но не больше, чем с учетом отступов по краям */
+                display: flex;
+                align-items: stretch;
+                border-radius: 8px;
+                overflow: visible;
+                box-shadow: 0 6px 24px rgba(0,0,0,.45);
+                font-family: 'Arial Narrow',Arial,sans-serif;
+            }
+
+            .timer-block {
+                background: #0c0c0e;
+                color: #fff;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 12px 22px;
+                min-width: 160px;
+                flex-shrink: 0;
+                position: relative;
+                border-radius: 8px 0 0 8px;
+            }
+
+            .timer-main {
+                font-size: 46px;
+                font-weight: 800;
+                line-height: 1;
+                letter-spacing: 1px;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .timer-extra {
+                display: none;
+                position: absolute;
+                bottom: -56px; /* выезжает под блок таймера */
+                left: 50%;
+                transform: translateX(-50%);
+                background: #0c0c0e; /* тёмный фон, чтобы текст был читаем */
+                padding: 2px 8px;
+                border-radius: 4px;
+                white-space: nowrap;
+                font-size: 36px;
+                font-weight: 700;
+                color: #ffcc33;
+                line-height: 1.2;
+                z-index: 5;
+            }
+
+                .timer-extra.visible {
+                    display: block; /* Показываем доп. время как блок под основным таймером */
+                }
+
+            .team-block {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 12px 26px;
+                flex: 1 1 auto; /* Занимает пространство, но позволяет табло сжиматься до контента */
+                min-width: 150px;
+                position: relative;
+            }
+
+                .team-block:last-of-type {
+                    border-radius: 0 8px 8px 0; /* скругление правых углов */
+                }
+
+            .team-name {
+                font-size: 46px; /* КРУПНЫЙ ШРИФТ (как у таймера) */
+                font-weight: 800;
+                text-transform: uppercase;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 100%;
+            }
+
+            .red-cards {
+                position: absolute;
+                top: -8px; /* было 8px */
+                z-index: 10; /* чтобы были поверх фона */
+                display: flex;
+                gap: 3px;
+            }
+
+                .red-cards.a {
+                    left: 8px;
+                }
+
+                .red-cards.b {
+                    right: 8px;
+                }
+
+            .red-card {
+                width: 24px;
+                height: 8px;
+                background: #e5192c;
+                border: 1px solid rgba(0,0,0,.5);
+                border-radius: 6px 6px 0 0;
+            }
+
+            .score-block {
+                background: #000;
+                color: #fff;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 46px;
+                font-weight: 800;
+                min-width: 90px;
+                font-variant-numeric: tabular-nums;
+                flex-shrink: 0;
+            }
+
+            /* ================= ПАНЕЛЬ НАСТРОЕК ================= */
+            .panel {
+                max-width: 1100px;
+                margin: 24px auto;
+                padding: 0 16px 40px;
+            }
+
+            .cards-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 14px;
+            }
+
+            .card {
+                background: var(--panel-bg);
+                border: 1px solid var(--panel-border);
+                border-radius: 10px;
+                padding: 16px 18px;
+            }
+
+                .card h3 {
+                    margin: 0 0 12px;
+                    font-size: 13px;
+                    text-transform: uppercase;
+                    letter-spacing: .05em;
+                    color: var(--text-dim);
+                    font-weight: 700;
+                }
+
+            label {
+                font-size: 13px;
+                color: var(--text-dim);
+                display: block;
+                margin-bottom: 4px;
+            }
+
+            select, input[type=text], input[type=number] {
+                background: var(--panel-bg-2);
+                border: 1px solid var(--panel-border);
+                color: var(--text);
+                border-radius: 6px;
+                padding: 7px 9px;
+                font-size: 14px;
+                width: 100%;
+            }
+
+            input[type=color] {
+                -webkit-appearance: none;
+                border: 1px solid var(--panel-border);
+                border-radius: 6px;
+                width: 44px;
+                height: 32px;
+                padding: 2px;
+                background: var(--panel-bg-2);
+                cursor: pointer;
+            }
+
+                input[type=color]::-webkit-color-swatch {
+                    border: none;
+                    border-radius: 4px;
+                }
+
+            button {
+                font-size: 14px;
+                font-weight: 600;
+                border: none;
+                border-radius: 6px;
+                padding: 9px 14px;
+                cursor: pointer;
+                color: #fff;
+                background: var(--panel-bg-2);
+                border: 1px solid var(--panel-border);
+            }
+
+                button:hover {
+                    filter: brightness(1.15);
+                }
+
+                button:disabled {
+                    opacity: .4;
+                    cursor: not-allowed;
+                }
+
+                button.primary {
+                    background: var(--accent);
+                    border-color: var(--accent);
+                }
+
+                    button.primary:hover {
+                        background: var(--accent-hover);
+                    }
+
+                button.stop {
+                    background: var(--danger);
+                    border-color: var(--danger);
+                }
+
+                    button.stop:hover {
+                        background: var(--danger-hover);
+                    }
+
+                button.ghost {
+                    background: transparent;
+                }
+
+            .btn-row {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+
+            .grid2 {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .team-settings {
+                display: flex;
+                gap: 16px;
+                align-items: flex-end;
+                flex-wrap: wrap;
+                margin-bottom: 10px;
+            }
+
+                .team-settings .col {
+                    min-width: 120px;
+                    flex: 1;
+                }
+
+                .team-settings .colors {
+                    display: flex;
+                    gap: 6px;
+                    align-items: center;
+                }
+
+            .inline {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .radio-row {
+                display: flex;
+                gap: 14px;
+                align-items: center;
+                margin-bottom: 8px;
+                flex-wrap: wrap;
+            }
+
+                .radio-row label {
+                    display: flex;
+                    align-items: center;
+                    gap: 5px;
+                    margin: 0;
+                    color: var(--text);
+                    font-size: 14px;
+                    cursor: pointer;
+                }
+
+            .score-edit {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+
+                .score-edit input {
+                    width: 64px;
+                    text-align: center;
+                    font-size: 18px;
+                    font-weight: 700;
+                }
+
+            .hint {
+                font-size: 12px;
+                color: var(--text-dim);
+                margin-top: 6px;
+            }
+
+            .status-dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                display: inline-block;
+                margin-right: 6px;
+                background: var(--text-dim);
+            }
+
+                .status-dot.live {
+                    background: var(--ok);
+                    box-shadow: 0 0 6px var(--ok);
+                }
+
+            .row-title {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 12px;
+            }
+
+            .counter {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+                .counter button {
+                    width: 28px;
+                    height: 28px;
+                    padding: 0;
+                    line-height: 1;
+                }
+
+                .counter span {
+                    min-width: 16px;
+                    text-align: center;
+                    font-weight: 700;
+                }
+    </style>
+</head>
+<body>
+
+    <!-- ============ СЛОЙ (то, что захватывается в трансляцию) ============ -->
+    <div class="stage bg-none" id="stage">
+        <div class="scoreboard">
+            <div class="timer-block">
+                <div class="timer-main" id="timerMain">00:00</div>
+                <div class="timer-extra" id="timerExtra">+00:00</div>
+            </div>
+            <div class="team-block" id="teamBlockA">
+                <div class="red-cards a" id="redCardsA"></div>
+                <div class="team-name" id="teamNameA">—</div>
+            </div>
+            <div class="score-block" id="scoreA">0</div>
+            <div class="score-block" id="scoreB">0</div>
+            <div class="team-block" id="teamBlockB">
+                <div class="red-cards b" id="redCardsB"></div>
+                <div class="team-name" id="teamNameB">—</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ ПАНЕЛЬ НАСТРОЕК ============ -->
+    <div class="panel">
+
+        <div class="cards-row" style="margin-bottom:14px;">
+            <div class="card" style="flex:1; min-width:280px;">
+                <h3>Игра тура</h3>
+                <select id="gameSelect">
+                    <option value="">— выберите игру —</option>
+                </select>
+                <div class="hint"><span class="status-dot" id="pollDot"></span><span id="pollStatus">опрос сервера не запущен</span></div>
+            </div>
+
+            <div class="card" style="flex:1; min-width:220px;">
+                <h3>Фон слоя (хромакей)</h3>
+                <select id="bgSelect">
+                    <option value="none">Без фона (просмотр)</option>
+                    <option value="green">Зелёный хромакей</option>
+                    <option value="magenta">Пурпурный хромакей</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="cards-row" style="margin-bottom:14px;">
+            <div class="card" style="flex:1; min-width:420px;">
+                <h3>Команды: цвета и красные карточки</h3>
+
+                <div class="team-settings">
+                    <div class="col">
+                        <label>Домашняя команда</label>
+                        <div id="teamALabel" style="font-weight:700;">—</div>
+                    </div>
+                    <div class="col colors">
+                        <div>
+                            <label>Фон</label>
+                            <input type="color" id="colorA_bg" />
+                        </div>
+                        <div>
+                            <label>Текст</label>
+                            <input type="color" id="colorA_fg" />
+                        </div>
+                    </div>
+                    <div class="col">
+                        <label>Красные карточки</label>
+                        <div class="counter">
+                            <button type="button" onclick="changeRedCards('A',-1)">−</button>
+                            <span id="redCountA">0</span>
+                            <button type="button" onclick="changeRedCards('A',1)">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="team-settings">
+                    <div class="col">
+                        <label>Гостевая команда</label>
+                        <div id="teamBLabel" style="font-weight:700;">—</div>
+                    </div>
+                    <div class="col colors">
+                        <div>
+                            <label>Фон</label>
+                            <input type="color" id="colorB_bg" />
+                        </div>
+                        <div>
+                            <label>Текст</label>
+                            <input type="color" id="colorB_fg" />
+                        </div>
+                    </div>
+                    <div class="col">
+                        <label>Красные карточки</label>
+                        <div class="counter">
+                            <button type="button" onclick="changeRedCards('B',-1)">−</button>
+                            <span id="redCountB">0</span>
+                            <button type="button" onclick="changeRedCards('B',1)">+</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="hint">Цвет сохраняется в БД автоматически при изменении.</div>
+            </div>
+
+            <div class="card" style="flex:1; min-width:260px;">
+                <h3>Счёт (ручное переопределение)</h3>
+                <div class="score-edit">
+                    <input type="number" id="scoreAInput" min="0" value="0" />
+                    <span>:</span>
+                    <input type="number" id="scoreBInput" min="0" value="0" />
+                </div>
+                <div class="hint">Счёт обычно подтягивается с сервера автоматически. Меняйте вручную только если авто-обновление не работает.</div>
+            </div>
+        </div>
+
+        <div class="cards-row">
+            <div class="card" style="flex:1; min-width:320px;">
+                <h3>Длительность тайма</h3>
+                <div class="radio-row">
+                    <label><input type="radio" name="halfLen" value="30" onchange="onHalfLenPreset(30)"> 30 мин</label>
+                    <label><input type="radio" name="halfLen" value="45" onchange="onHalfLenPreset(45)"> 45 мин</label>
+                    <label><input type="radio" name="halfLen" value="custom" onchange="onHalfLenCustomSelected()"> вручную:</label>
+                    <input type="number" id="halfLenCustom" min="1" style="width:70px;" value="45" oninput="onHalfLenCustomInput()" />
+                </div>
+            </div>
+
+            <div class="card" style="flex:1; min-width:320px;">
+                <h3>Управление таймером</h3>
+                <div class="btn-row" style="margin-bottom:10px;">
+                    <button class="primary" id="btnStart" onclick="startActiveTimer()">▶ Старт</button>
+                    <button id="btnPause" onclick="pauseActiveTimer()">⏸ Пауза</button>
+                    <button id="btnSecondHalf" onclick="startSecondHalf()">2-й тайм</button>
+                    <label class="inline" style="margin-left:6px;">
+                        <input type="checkbox" id="hideExtraChk" onchange="onHideExtraToggle()" /> скрыть доп. время
+                    </label>
+                </div>
+                <div class="inline">
+                    <label style="margin:0;">Установить время (мм:сс):</label>
+                    <input type="text" id="editTimeInput" placeholder="45:00" style="width:80px;" />
+                    <button onclick="applyEditTime()">Установить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+            // ===================== ДАННЫЕ ИГР ТУРА =====================
+            const gamesData = @Html.Raw(gamesJson);
+
+            // ===================== СОСТОЯНИЕ =====================
+            const state = {
+                gameId: null,
+                teamAId: null, teamBId: null,
+                teamAName: '', teamBName: '',
+                scoreA: 0, scoreB: 0,
+                redCardsA: 0, redCardsB: 0,
+
+                halfLenSec: 45 * 60,
+                currentHalf: 1, // 1 или 2
+
+                // 'main' — идёт основной тайм, 'extra' — идёт доп. время
+                active: 'main',
+
+                mainBaseSeconds: 0,
+                mainStartPerf: 0,
+                mainRunning: false,
+                mainSeconds: 0,
+                halfEnded: false,
+
+                extraBaseSeconds: 0,
+                extraStartPerf: 0,
+                extraRunning: false,
+                extraSeconds: 0,
+                extraVisible: false,
+                extraHiddenByUser: false,
+
+                pollVersion: -1
+            };
+
+            let tickHandle = null;
+
+            // ===================== УТИЛИТЫ (Cookies) =====================
+            function setCookie(name, value, days) {
+                let expires = "";
+                if (days) {
+                    const date = new Date();
+                    date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
+                    expires = "; expires=" + date.toUTCString();
+                }
+                document.cookie = name + "=" + (value || "") + expires + "; path=/";
+            }
+
+            function getCookie(name) {
+                const nameEQ = name + "=";
+                const ca = document.cookie.split(';');
+                for (let i = 0; i < ca.length; i++) {
+                    let c = ca[i];
+                    while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+                    if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+                }
+                return null;
+            }
+
+            function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+            function formatTime(totalSeconds){
+                totalSeconds = Math.max(0, Math.floor(totalSeconds));
+                const m = Math.floor(totalSeconds / 60);
+                const s = totalSeconds % 60;
+                return pad2(m) + ':' + pad2(s);
+            }
+            function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+            // ===================== ЗАПОЛНЕНИЕ СПИСКА ИГР =====================
+            const gameSelect = document.getElementById('gameSelect');
+            gamesData.forEach(g => {
+                const opt = document.createElement('option');
+                opt.value = g.gameId;
+                opt.textContent = g.teamA.name + ' — ' + g.teamB.name;
+                gameSelect.appendChild(opt);
+            });
+            gameSelect.addEventListener('change', () => {
+                const id = parseInt(gameSelect.value);
+                if (!id) return;
+                selectGame(id);
+            });
+
+            function selectGame(gameId){
+                const g = gamesData.find(x => x.gameId === gameId);
+                if (!g) return;
+
+                state.gameId = gameId;
+                state.teamAId = g.teamA.id;
+                state.teamBId = g.teamB.id;
+                state.teamAName = g.teamA.name;
+                state.teamBName = g.teamB.name;
+                state.scoreA = 0;
+                state.scoreB = 0;
+                state.redCardsA = 0;
+                state.redCardsB = 0;
+
+                // Сброс таймеров при выборе новой игры
+                state.currentHalf = 1;
+                state.active = 'main';
+                state.halfEnded = false;
+                state.mainRunning = false;
+                state.mainBaseSeconds = 0;
+                state.mainSeconds = 0;
+                state.extraRunning = false;
+                state.extraBaseSeconds = 0;
+                state.extraSeconds = 0;
+                state.extraVisible = false;
+
+                document.getElementById('teamALabel').textContent = g.teamA.name;
+                document.getElementById('teamBLabel').textContent = g.teamB.name;
+                document.getElementById('colorA_bg').value = g.teamA.color;
+                document.getElementById('colorA_fg').value = g.teamA.textColor;
+                document.getElementById('colorB_bg').value = g.teamB.color;
+                document.getElementById('colorB_fg').value = g.teamB.textColor;
+                document.getElementById('scoreAInput').value = 0;
+                document.getElementById('scoreBInput').value = 0;
+
+                applyTeamStyles();
+                render();
+                refreshScore();
+                startPollingIfNeeded();
+            }
+
+            function applyTeamStyles(){
+                const blockA = document.getElementById('teamBlockA');
+                const blockB = document.getElementById('teamBlockB');
+                const scoreA = document.getElementById('scoreA');
+                const scoreB = document.getElementById('scoreB');
+
+                const bgA = document.getElementById('colorA_bg').value;
+                const fgA = document.getElementById('colorA_fg').value;
+                const bgB = document.getElementById('colorB_bg').value;
+                const fgB = document.getElementById('colorB_fg').value;
+
+                blockA.style.background = bgA; blockA.style.color = fgA;
+                blockB.style.background = bgB; blockB.style.color = fgB;
+                scoreA.style.background = '#000';
+                scoreB.style.background = '#000';
+            }
+
+            // ===================== ЦВЕТА КОМАНД =====================
+            ['A','B'].forEach(team => {
+                document.getElementById('color' + team + '_bg').addEventListener('input', () => { applyTeamStyles(); });
+                document.getElementById('color' + team + '_fg').addEventListener('input', () => { applyTeamStyles(); });
+                document.getElementById('color' + team + '_bg').addEventListener('change', () => saveTeamColors(team));
+                document.getElementById('color' + team + '_fg').addEventListener('change', () => saveTeamColors(team));
+            });
+
+            async function saveTeamColors(team){
+                const teamId = team === 'A' ? state.teamAId : state.teamBId;
+                if (!teamId) return;
+                const bg = document.getElementById('color' + team + '_bg').value;
+                const fg = document.getElementById('color' + team + '_fg').value;
+                try {
+                    await fetch(`/Home/SaveColors?id=${teamId}&background=${encodeURIComponent(bg)}&foreground=${encodeURIComponent(fg)}`, { method: 'POST' });
+                } catch (e) {
+                    console.error('Не удалось сохранить цвета команды', e);
+                }
+            }
+
+            // ===================== ФОН СЛОЯ (с сохранением в куки) =====================
+            const stage = document.getElementById('stage');
+            const bgSelect = document.getElementById('bgSelect');
+            
+            // Применяем сохраненный хромакей при загрузке
+            const savedBg = getCookie('chromaKeyBg');
+            if (savedBg) {
+                bgSelect.value = savedBg;
+            }
+            
+            function applyBg(value) {
+                stage.classList.remove('bg-none', 'bg-green', 'bg-magenta');
+                stage.classList.add('bg-' + value);
+            }
+            
+            applyBg(bgSelect.value); // Применяем при инициализации
+
+            bgSelect.addEventListener('change', (e) => {
+                applyBg(e.target.value);
+                setCookie('chromaKeyBg', e.target.value, 365); // Сохраняем на 1 год
+            });
+
+            // ===================== СЧЁТ: РУЧНОЕ ПЕРЕОПРЕДЕЛЕНИЕ =====================
+            document.getElementById('scoreAInput').addEventListener('input', (e) => {
+                state.scoreA = parseInt(e.target.value) || 0;
+                render();
+            });
+            document.getElementById('scoreBInput').addEventListener('input', (e) => {
+                state.scoreB = parseInt(e.target.value) || 0;
+                render();
+            });
+
+            // ===================== КРАСНЫЕ КАРТОЧКИ =====================
+            function changeRedCards(team, delta){
+                if (team === 'A') state.redCardsA = Math.max(0, state.redCardsA + delta);
+                else state.redCardsB = Math.max(0, state.redCardsB + delta);
+                render();
+            }
+
+            // ===================== ДЛИНА ТАЙМА (с сохранением в куки) =====================
+            function onHalfLenPreset(minutes){
+                state.halfLenSec = minutes * 60;
+                document.getElementById('halfLenCustom').value = minutes;
+                setCookie('halfLengthMode', minutes, 365);
+                setCookie('halfLengthCustomVal', minutes, 365);
+            }
+            function onHalfLenCustomSelected(){
+                const val = parseInt(document.getElementById('halfLenCustom').value) || 45;
+                state.halfLenSec = val * 60;
+                setCookie('halfLengthMode', 'custom', 365);
+                setCookie('halfLengthCustomVal', val, 365);
+            }
+            function onHalfLenCustomInput(){
+                const customRadio = document.querySelector('input[name=halfLen][value=custom]');
+                customRadio.checked = true;
+                const val = parseInt(document.getElementById('halfLenCustom').value) || 45;
+                state.halfLenSec = val * 60;
+                setCookie('halfLengthMode', 'custom', 365);
+                setCookie('halfLengthCustomVal', val, 365);
+            }
+
+            // Восстанавливаем длину тайма из куки при загрузке
+            (function loadHalfLenFromCookie() {
+                const savedMode = getCookie('halfLengthMode');
+                const savedVal = getCookie('halfLengthCustomVal');
+                if (savedMode) {
+                    const radio = document.querySelector(`input[name=halfLen][value='${savedMode}']`);
+                    if (radio) radio.checked = true;
+                    
+                    if (savedMode === 'custom') {
+                        if (savedVal) document.getElementById('halfLenCustom').value = savedVal;
+                        onHalfLenCustomSelected();
+                    } else {
+                        const mins = parseInt(savedMode);
+                        document.getElementById('halfLenCustom').value = mins;
+                        state.halfLenSec = mins * 60;
+                    }
+                }
+            })();
+
+            // ===================== ТАЙМЕР: ЛОГИКА =====================
+            function nowSec(){ return performance.now() / 1000; }
+
+            function startActiveTimer(){
+                if (state.active === 'main'){
+                    if (state.mainRunning || state.halfEnded) return;
+                    state.mainStartPerf = nowSec();
+                    state.mainRunning = true;
+                } else {
+                    if (state.extraRunning) return;
+                    state.extraStartPerf = nowSec();
+                    state.extraRunning = true;
+                    state.extraVisible = true;
+                }
+                ensureTicking();
+                render();
+            }
+
+            function pauseActiveTimer(){
+                if (state.active === 'main' && state.mainRunning){
+                    state.mainBaseSeconds = state.mainSeconds;
+                    state.mainRunning = false;
+                } else if (state.active === 'extra' && state.extraRunning){
+                    state.extraBaseSeconds = state.extraSeconds;
+                    state.extraRunning = false;
+                }
+                render();
+            }
+
+            function startSecondHalf(){
+                // Останавливаем и сбрасываем доп. время
+                state.extraRunning = false;
+                state.extraBaseSeconds = 0;
+                state.extraSeconds = 0;
+                state.extraVisible = false;
+
+                // Переводим таймер на начало 2-го тайма
+                state.active = 'main';
+                state.halfEnded = false;
+                state.mainRunning = false; // Ждем ручного нажатия "Старт"
+                state.currentHalf = 2;     // Переключаем на 2-й тайм
+                state.mainBaseSeconds = state.halfLenSec;
+                state.mainSeconds = state.halfLenSec;
+
+                render();
+            }
+
+            function onHideExtraToggle(){
+                state.extraHiddenByUser = document.getElementById('hideExtraChk').checked;
+                render();
+            }
+
+            function applyEditTime(){
+                const raw = document.getElementById('editTimeInput').value.trim();
+                const m = raw.match(/^(\d{1,3}):([0-5]\d)$/);
+                if (!m){
+                    alert('Формат времени: мм:сс, например 12:30');
+                    return;
+                }
+                const totalSeconds = parseInt(m[1]) * 60 + parseInt(m[2]);
+
+                state.active = 'main';
+                
+                // Проверяем, не превышает ли установленное время длительность текущего тайма
+                const halfLimit = state.halfLenSec * state.currentHalf;
+                state.halfEnded = totalSeconds >= halfLimit;
+                
+                state.mainSeconds = totalSeconds;
+                state.mainBaseSeconds = totalSeconds;
+                state.mainRunning = false;
+
+                state.extraRunning = false;
+                state.extraVisible = false;
+                state.extraSeconds = 0;
+                state.extraBaseSeconds = 0;
+
+                render();
+            }
+
+            function ensureTicking(){
+                if (tickHandle) return;
+                tickHandle = setInterval(tick, 200);
+            }
+
+            function tick(){
+                if (state.mainRunning){
+                    const elapsed = state.mainBaseSeconds + (nowSec() - state.mainStartPerf);
+                    state.mainSeconds = Math.floor(elapsed);
+
+                    // Предел времени: для 1-го тайма = halfLenSec, для 2-го = halfLenSec * 2
+                    const halfLimit = state.halfLenSec * state.currentHalf;
+                    
+                    if (state.mainSeconds >= halfLimit && !state.halfEnded){
+                        state.halfEnded = true;
+                        state.mainSeconds = halfLimit;
+                        state.mainBaseSeconds = halfLimit;
+                        state.mainRunning = false;
+
+                        // Автоматически стартует доп. время
+                        state.active = 'extra';
+                        state.extraBaseSeconds = 0;
+                        state.extraStartPerf = nowSec();
+                        state.extraRunning = true;
+                        state.extraVisible = true;
+                    }
+                }
+                if (state.extraRunning){
+                    const elapsed = state.extraBaseSeconds + (nowSec() - state.extraStartPerf);
+                    state.extraSeconds = Math.floor(elapsed);
+                }
+                render();
+            }
+
+            // ===================== АВТО-ОБНОВЛЕНИЕ СЧЁТА =====================
+            let pollingStarted = false;
+            async function startPollingIfNeeded(){
+                if (pollingStarted) return;
+                pollingStarted = true;
+                setPollStatus(false, 'подключение...');
+                try {
+                    const res = await fetch('/Home/Update?longPolling=false');
+                    state.pollVersion = await res.json();
+                } catch (e) { /* игнор, попробуем в цикле */ }
+                pollLoop();
+            }
+
+            function setPollStatus(live, text){
+                document.getElementById('pollDot').classList.toggle('live', live);
+                document.getElementById('pollStatus').textContent = text;
+            }
+
+            async function pollLoop(){
+                while (true){
+                    try {
+                        setPollStatus(true, 'ожидание обновления счёта...');
+                        const res = await fetch('/Home/Update?longPolling=true');
+                        const newVersion = await res.json();
+                        if (newVersion !== state.pollVersion){
+                            state.pollVersion = newVersion;
+                            await refreshScore();
+                        }
+                    } catch (e){
+                        setPollStatus(false, 'ошибка соединения, повтор через 3с (можно править счёт вручную)');
+                        await sleep(3000);
+                    }
+                }
+            }
+
+            async function refreshScore(){
+                if (!state.gameId) return;
+                try {
+                    const res = await fetch(`/Home/GetGameScore?id=${state.gameId}`);
+                    const data = await res.json();
+                    if (data.teamA !== null && data.teamA !== undefined){
+                        state.scoreA = data.teamA;
+                        document.getElementById('scoreAInput').value = data.teamA;
+                    }
+                    if (data.teamB !== null && data.teamB !== undefined){
+                        state.scoreB = data.teamB;
+                        document.getElementById('scoreBInput').value = data.teamB;
+                    }
+                    render();
+                } catch (e) {
+                    console.error('Не удалось получить счёт', e);
+                }
+            }
+
+            // ===================== РЕНДЕР СЛОЯ =====================
+            function renderRedCards(containerId, count){
+                const el = document.getElementById(containerId);
+                el.innerHTML = '';
+                for (let i = 0; i < count; i++){
+                    const c = document.createElement('div');
+                    c.className = 'red-card';
+                    el.appendChild(c);
+                }
+            }
+
+            function render(){
+                document.getElementById('teamNameA').textContent = state.teamAName || '—';
+                document.getElementById('teamNameB').textContent = state.teamBName || '—';
+                document.getElementById('scoreA').textContent = state.scoreA;
+                document.getElementById('scoreB').textContent = state.scoreB;
+
+                renderRedCards('redCardsA', state.redCardsA);
+                renderRedCards('redCardsB', state.redCardsB);
+                document.getElementById('redCountA').textContent = state.redCardsA;
+                document.getElementById('redCountB').textContent = state.redCardsB;
+
+                document.getElementById('timerMain').textContent = formatTime(state.mainSeconds);
+
+                const extraEl = document.getElementById('timerExtra');
+                const showExtra = state.extraVisible && !state.extraHiddenByUser;
+                extraEl.classList.toggle('visible', showExtra); // используем класс visible
+                extraEl.textContent = '+' + formatTime(state.extraSeconds);
+
+                const running = state.active === 'main' ? state.mainRunning : state.extraRunning;
+                document.getElementById('btnStart').disabled = !state.gameId || running || (state.active === 'main' && state.halfEnded);
+                document.getElementById('btnPause').disabled = !running;
+            }
+
+            render();
+    </script>
+</body>
+</html>
